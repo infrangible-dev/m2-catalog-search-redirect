@@ -1,11 +1,18 @@
 {
     "name": "infrangible/m2-catalog-search-redirect",
-    "description": "Infrangible Magento 2 Catalog Search Redirect",
+    "description": "Sends shoppers straight to a chosen page when their search matches a defined term, for example \"returns\" to your returns page or a brand name to the brand category.",
     "type": "magento2-module",
     "version": "1.1.1",
     "license": "MIT",
     "keywords": [
-        "Magento"
+        "Magento",
+        "Magento 2",
+        "Adobe Commerce",
+        "Search",
+        "Admin tools",
+        "search term redirect",
+        "redirect search to a page",
+        "search keyword landing pages"
     ],
     "homepage": "https://github.com/infrangible-dev/m2-catalog-search-redirect",
     "authors": [
