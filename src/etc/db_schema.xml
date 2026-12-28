@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+
+<!--
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+-->
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="catalogsearch_query" resource="default" engine="innodb" comment="Search Terms with Redirects">
+        <column xsi:type="smallint" name="query_id" unsigned="true" nullable="false" identity="true" comment="Query ID"/>
+        <column xsi:type="varchar" name="text" nullable="false" length="255" comment="Text"/>
+        <column xsi:type="smallint" name="store_id" unsigned="true" nullable="false" identity="false" comment="Store ID"/>
+        <column xsi:type="varchar" name="mode" nullable="false" length="255" comment="Mode"/>
+        <column xsi:type="smallint" name="case_sensitive" unsigned="true" nullable="false" identity="false" default="0" comment="Case Sensitive"/>
+        <column xsi:type="varchar" name="redirect_url" nullable="false" length="255" comment="Redirect URL"/>
+        <column xsi:type="int" name="position" unsigned="true" nullable="false" identity="false" default="0" comment="Position"/>
+        <column xsi:type="smallint" name="status" unsigned="true" nullable="false" identity="false" default="1" comment="Status"/>
+        <column xsi:type="datetime" name="created_at" on_update="false" nullable="false" comment="Created At"/>
+        <column xsi:type="datetime" name="updated_at" on_update="false" nullable="false" comment="Updated At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="query_id"/>
+        </constraint>
+        <index referenceId="CATALOGSEARCH_QUERY_TEXT_STORE_ID" indexType="btree">
+            <column name="text"/>
+            <column name="store_id"/>
+        </index>
+    </table>
+</schema>

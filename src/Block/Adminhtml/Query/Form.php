@@ -2,36 +2,46 @@
 
 declare(strict_types=1);
 
-namespace Infrangible\CatalogSearchRedirect\Block\Adminhtml\Query;
-
-use Infrangible\CatalogSearchRedirect\Helper\Data;
-
 /**
  * @author      Andreas Knollmann
- * @copyright   Copyright (c) 2014-2024 Softwareentwicklung Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
  * @license     http://www.opensource.org/licenses/mit-license.php MIT
  */
-class Form
-    extends \Infrangible\BackendWidget\Block\Form
+
+namespace Infrangible\CatalogSearchRedirect\Block\Adminhtml\Query;
+
+use Infrangible\CatalogSearchRedirect\Model\Config\Source\Mode;
+use Infrangible\CatalogSearchRedirect\Model\Config\Source\StoreView;
+
+/**
+ * Form of a term.
+ */
+class Form extends \Infrangible\BackendWidget\Block\Form
 {
     /**
+     * Adds the fields.
+     *
      * @param \Magento\Framework\Data\Form $form
+     *
+     * @return void
      */
-    protected function prepareFields(\Magento\Framework\Data\Form $form)
+    protected function prepareFields(\Magento\Framework\Data\Form $form): void
     {
         $fieldSet = $form->addFieldset('general', ['legend' => __('General')]);
 
-        $this->addTextField($fieldSet, 'text', __('Term')->render(), true);
-        $this->addStoreSelectField($fieldSet, 'store_id', null, false, false, false);
-        $this->addOptionsField($fieldSet, 'mode', __('Mode')->render(), [
-            Data::MODE_EQUALS => __('Equals'),
-            Data::MODE_WORDS_ALL => __('All Words'),
-            Data::MODE_WORDS_ANY => __('Any Word'),
-            Data::MODE_PART_OF => __('Part Of')
-        ], Data::MODE_EQUALS, true);
-        $this->addYesNoField($fieldSet, 'case_sensitive', __('Case Sensitive')->render(), true);
-        $this->addTextField($fieldSet, 'redirect_url', __('Redirect Url')->render(), true);
-        $this->addTextField($fieldSet, 'position', __('Position')->render(), true);
-        $this->addYesNoField($fieldSet, 'status', __('Active')->render(), true);
+        $this->addTextField($fieldSet, 'text', (string)__('Term'), true);
+        $this->addOptionsClassField($fieldSet, 'store_id', (string)__('Store View'), StoreView::class, null, true);
+        $this->addOptionsClassField($fieldSet, 'mode', (string)__('Mode'), Mode::class, Mode::EQUALS, true);
+        $this->addYesNoField($fieldSet, 'case_sensitive', (string)__('Case Sensitive'), true);
+        $this->addTextField($fieldSet, 'redirect_url', (string)__('Redirect Url'), true);
+        $this->addTextField($fieldSet, 'position', (string)__('Position'), true);
+        $this->addYesNoField($fieldSet, 'status', (string)__('Active'), true);
+
+        $form->getElement('text')?->setData('note', __('* stands for any number of letters and digits.'));
+        $form->getElement('redirect_url')?->setData(
+            'note',
+            __('An address with http:// or https://, or a path in the shop, for example "sale.html".')
+        );
+        $form->getElement('position')?->setData('note', __('The first matching term is used.'));
     }
 }

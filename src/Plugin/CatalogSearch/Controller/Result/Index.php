@@ -2,229 +2,123 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogSearchRedirect\Plugin\CatalogSearch\Controller\Result;
 
-use Infrangible\CatalogSearchRedirect\Helper\Data;
+use FeWeDev\Base\Variables;
 use Infrangible\CatalogSearchRedirect\Model\ResourceModel\Query\CollectionFactory;
+use Infrangible\CatalogSearchRedirect\Model\RedirectUrl;
+use Infrangible\CatalogSearchRedirect\Model\TermMatcher;
 use Infrangible\Core\Helper\Stores;
-use Infrangible\Core\Helper\Url;
+use Magento\CatalogSearch\Controller\Result\Index as Subject;
 use Magento\Framework\Exception\LocalizedException;
-use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\HTTP\PhpEnvironment\Response;
-use Magento\Search\Model\PopularSearchTerms;
+use Magento\Framework\UrlInterface;
 use Magento\Search\Model\Query;
 use Magento\Search\Model\QueryFactory;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   Copyright (c) 2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * Redirects searches that match a term, before they are executed.
  */
 class Index
 {
-    /** @var Stores */
-    protected $storeHelper;
-
-    /** @var Url */
-    protected $urlHelper;
-
-    /** @var QueryFactory */
-    protected $queryFactory;
-
-    /** @var PopularSearchTerms */
-    protected $popularSearchTerms;
-
-    /** @var CollectionFactory */
-    protected $queryCollectionFactory;
-
     /**
      * @param Stores $storeHelper
-     * @param Url $urlHelper
+     * @param RedirectUrl $redirectUrl
      * @param QueryFactory $queryFactory
-     * @param PopularSearchTerms $popularSearchTerms
      * @param CollectionFactory $queryCollectionFactory
+     * @param TermMatcher $termMatcher
+     * @param UrlInterface $url
+     * @param Variables $variables
      */
     public function __construct(
-        Stores             $storeHelper,
-        Url                $urlHelper,
-        QueryFactory       $queryFactory,
-        PopularSearchTerms $popularSearchTerms,
-        CollectionFactory  $queryCollectionFactory)
-    {
-        $this->storeHelper = $storeHelper;
-        $this->urlHelper = $urlHelper;
-
-        $this->queryFactory = $queryFactory;
-        $this->popularSearchTerms = $popularSearchTerms;
-        $this->queryCollectionFactory = $queryCollectionFactory;
+        protected Stores $storeHelper,
+        protected RedirectUrl $redirectUrl,
+        protected QueryFactory $queryFactory,
+        protected CollectionFactory $queryCollectionFactory,
+        protected TermMatcher $termMatcher,
+        protected UrlInterface $url,
+        protected Variables $variables
+    ) {
     }
 
     /**
-     * @param \Magento\CatalogSearch\Controller\Result\Index $subject
+     * Redirects the search, or executes it if no term matches.
+     *
+     * @param Subject $subject
      * @param callable $proceed
      *
-     * @throws NoSuchEntityException
+     * @return mixed
      * @throws LocalizedException
      */
-    public function aroundExecute(\Magento\CatalogSearch\Controller\Result\Index $subject, callable $proceed)
+    public function aroundExecute(Subject $subject, callable $proceed): mixed
     {
-        /* @var Query $query */
         $query = $this->queryFactory->get();
+        $storeId = $this->variables->intValue($this->storeHelper->getStore()->getId());
+        $redirectUrl = $this->getRedirectUrl(
+            $this->variables->stringValueOrDefault($query->getQueryText()),
+            $storeId
+        );
 
-        $storeId = $this->storeHelper->getStore()->getId();
-
-        if (is_string($storeId)) {
-            $storeId = (int)$storeId;
+        // a search that is redirected to itself would never end
+        if ($redirectUrl === null || $redirectUrl === $this->url->getCurrentUrl()) {
+            return $proceed();
         }
 
-        $query->setStoreId($storeId);
-
-        $queryText = $query->getQueryText();
-
-        if ($queryText) {
-            $queryCollection = $this->queryCollectionFactory->create();
-
-            $queryCollection->addStoreFilter($storeId);
-            $queryCollection->addActiveFilter();
-            $queryCollection->orderByPosition();
-
-            /** @var \Infrangible\CatalogSearchRedirect\Model\Query $redirectQuery */
-            foreach ($queryCollection as $redirectQuery) {
-                $redirectText = $redirectQuery->getText();
-                $mode = $redirectQuery->getMode();
-                $caseSensitive = $redirectQuery->getCaseSensitive() == 1;
-                $redirectUrl = $redirectQuery->getRedirectUrl();
-
-                if ($this->matches($queryText, $redirectText, $mode, $caseSensitive)) {
-                    if (!filter_var($redirectUrl, FILTER_VALIDATE_URL)) {
-                        $redirectUrl = $this->urlHelper->getDirectUrl($redirectUrl);
-                    }
-
-                    $response = $subject->getResponse();
-
-                    if ($response instanceof Response) {
-                        $response->setRedirect($redirectUrl);
-                    }
-
-                    if (!$this->isCacheable($queryText, $storeId)) {
-                        $query->saveIncrementalPopularity();
-                    }
-
-                    return;
-                }
-            }
+        // too short searches are not part of the statistics of Magento
+        if ($query instanceof Query && ! $query->isQueryTextShort()) {
+            $query->setStoreId($storeId);
+            $query->saveIncrementalPopularity();
         }
 
-        $proceed();
+        $response = $subject->getResponse();
+
+        if ($response instanceof Response) {
+            $response->setRedirect($redirectUrl);
+        }
+
+        return null;
     }
 
     /**
-     * @param string $queryText
-     * @param string $redirectText
-     * @param string $mode
-     * @param bool $caseSensitive
+     * Returns the address of the first term that matches the search.
      *
-     * @return bool
-     */
-    protected function matches(string $queryText, string $redirectText, string $mode, bool $caseSensitive): bool
-    {
-        if ($mode === Data::MODE_EQUALS || $mode === Data::MODE_PART_OF) {
-            $redirectText = preg_quote($redirectText, '/');
-            $redirectText = str_replace(' ', '\s', $redirectText);
-            $redirectText = str_replace('\*', '[a-zA-Z0-9]*?', $redirectText);
-
-            $regularExpression = $mode === Data::MODE_EQUALS ?
-                sprintf('/^%s$/', $redirectText) : sprintf('/%s/', $redirectText);
-
-            if (!$caseSensitive) {
-                $regularExpression .= 'i';
-            }
-
-            $result = preg_match($regularExpression, $queryText);
-
-            return $result !== 0 && $result !== false;
-        } else if ($mode === Data::MODE_WORDS_ALL || $mode === Data::MODE_WORDS_ANY) {
-            $queryTextWords = explode(' ', $queryText);
-            $redirectTextWords = explode(' ', $redirectText);
-
-            if ($mode === Data::MODE_WORDS_ALL) {
-                $result = true;
-
-                foreach ($redirectTextWords as $redirectTextWord) {
-                    $wordResult = false;
-
-                    foreach ($queryTextWords as $queryTextWord) {
-                        if ($this->matchesWord($queryTextWord, $redirectTextWord, $caseSensitive)) {
-                            $wordResult = true;
-
-                            break;
-                        }
-                    }
-
-                    $result = $result && $wordResult;
-                }
-
-                return $result;
-            } else {
-                foreach ($redirectTextWords as $redirectTextWord) {
-                    foreach ($queryTextWords as $queryTextWord) {
-                        if ($this->matchesWord($queryTextWord, $redirectTextWord, $caseSensitive)) {
-                            return true;
-                        }
-                    }
-                }
-            }
-
-            return false;
-        } else {
-            return false;
-        }
-    }
-
-    /**
-     * @param string $queryTextWord
-     * @param string $redirectTextWord
-     * @param bool $caseSensitive
-     *
-     * @return bool
-     */
-    protected function matchesWord(string $queryTextWord, string $redirectTextWord, bool $caseSensitive): bool
-    {
-        if (strpos($redirectTextWord, '*') === false) {
-            if ($caseSensitive && strcmp($queryTextWord, $redirectTextWord) === 0) {
-                return true;
-            }
-
-            if (!$caseSensitive && strcasecmp($queryTextWord, $redirectTextWord) === 0) {
-                return true;
-            }
-        } else {
-            $redirectTextWord = preg_quote($redirectTextWord, '/');
-            $redirectTextWord = str_replace(' ', '\s', $redirectTextWord);
-            $redirectTextWord = str_replace('\*', '[a-zA-Z0-9]*?', $redirectTextWord);
-
-            $regularExpression = sprintf('/^%s$/', $redirectTextWord);
-
-            if (!$caseSensitive) {
-                $regularExpression .= 'i';
-            }
-
-            $result = preg_match($regularExpression, $queryTextWord);
-
-            return $result !== 0 && $result !== false;
-        }
-
-        return false;
-    }
-
-    /**
      * @param string $queryText
      * @param int $storeId
      *
-     * @return bool
+     * @return string|null
      */
-    protected function isCacheable(string $queryText, int $storeId): bool
+    private function getRedirectUrl(string $queryText, int $storeId): ?string
     {
-        return $this->popularSearchTerms->isCacheable($queryText, $storeId);
+        if ($queryText === '') {
+            return null;
+        }
+
+        $collection = $this->queryCollectionFactory->create();
+        $collection->addStoreFilter($storeId);
+        $collection->addActiveFilter();
+        $collection->orderByPosition();
+
+        foreach ($collection->getItems() as $term) {
+            $isMatching = $this->termMatcher->matches(
+                $queryText,
+                $this->variables->stringValueOrDefault($term->getData('text')),
+                $this->variables->stringValueOrDefault($term->getData('mode')),
+                (bool)$term->getData('case_sensitive')
+            );
+
+            if ($isMatching) {
+                return $this->redirectUrl->getUrl(
+                    $this->variables->stringValueOrDefault($term->getData('redirect_url'))
+                );
+            }
+        }
+
+        return null;
     }
 }

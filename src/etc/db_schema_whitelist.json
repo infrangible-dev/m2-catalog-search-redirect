@@ -1,0 +1,22 @@
+{
+    "catalogsearch_query": {
+        "column": {
+            "query_id": true,
+            "text": true,
+            "store_id": true,
+            "mode": true,
+            "case_sensitive": true,
+            "redirect_url": true,
+            "position": true,
+            "status": true,
+            "created_at": true,
+            "updated_at": true
+        },
+        "index": {
+            "CATALOGSEARCH_QUERY_TEXT_STORE_ID": true
+        },
+        "constraint": {
+            "PRIMARY": true
+        }
+    }
+}

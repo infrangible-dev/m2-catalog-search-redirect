@@ -2,29 +2,29 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogSearchRedirect\Model;
 
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Model\AbstractModel;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   Copyright (c) 2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
- *
- * @method string getText()
- * @method int getStoreId()
- * @method string getMode()
- * @method int getCaseSensitive()
- * @method string getRedirectUrl()
- * @method int getStatus()
+ * A search term with the page to which its searches are redirected.
  */
-class Query
-    extends AbstractModel
+class Query extends AbstractModel
 {
     /**
+     * Sets the resource model.
+     *
      * @return void
+     * @throws LocalizedException
      */
-    public function _construct()
+    protected function _construct(): void
     {
         $this->_init(ResourceModel\Query::class);
     }

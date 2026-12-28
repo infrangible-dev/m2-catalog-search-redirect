@@ -2,23 +2,29 @@
 
 declare(strict_types=1);
 
+/**
+ * @author      Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
+ * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
 namespace Infrangible\CatalogSearchRedirect\Block\Adminhtml\Query;
 
 use Exception;
-use Infrangible\CatalogSearchRedirect\Helper\Data;
+use Infrangible\CatalogSearchRedirect\Model\Config\Source\Mode;
 use Magento\Framework\Data\Collection;
 use Magento\Framework\Data\Collection\AbstractDb;
 use Magento\Framework\Exception\FileSystemException;
 
 /**
- * @author      Andreas Knollmann
- * @copyright   Copyright (c) 2014-2024 Softwareentwicklung Andreas Knollmann
- * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ * Grid of the terms.
  */
-class Grid
-    extends \Infrangible\BackendWidget\Block\Grid
+class Grid extends \Infrangible\BackendWidget\Block\Grid
 {
     /**
+     * Sorts the terms by their positions.
+     *
+     * @return void
      * @throws FileSystemException
      */
     public function _construct(): void
@@ -29,30 +35,38 @@ class Grid
         $this->setDefaultDir(Collection::SORT_ORDER_ASC);
     }
 
+    /**
+     * The collection needs no changes.
+     *
+     * @param AbstractDb $collection
+     *
+     * @return void
+     */
+    // phpcs:ignore Magento2.CodeAnalysis.EmptyBlock -- required by the parent class
     protected function prepareCollection(AbstractDb $collection): void
     {
     }
 
     /**
+     * Adds the columns.
+     *
+     * @return void
      * @throws Exception
      */
     protected function prepareFields(): void
     {
-        $this->addTextColumn('text', __('Term')->render());
+        $this->addTextColumn('text', (string)__('Term'));
         $this->addStoreStructureColumn('store_id');
-        $this->addOptionsColumn('mode', __('Mode')->render(), [
-            Data::MODE_EQUALS => __('Equals'),
-            Data::MODE_WORDS_ALL => __('All Words'),
-            Data::MODE_WORDS_ANY => __('Any Word'),
-            Data::MODE_PART_OF => __('Part Of')
-        ]);
-        $this->addYesNoColumn('case_sensitive', __('Case Sensitive')->render());
-        $this->addTextColumn('redirect_url', __('Redirect Url')->render());
-        $this->addNumberColumn('position', __('Position')->render());
-        $this->addYesNoColumn('status', __('Active')->render());
+        $this->addOptionsClassColumn('mode', (string)__('Mode'), Mode::class);
+        $this->addYesNoColumn('case_sensitive', (string)__('Case Sensitive'));
+        $this->addTextColumn('redirect_url', (string)__('Redirect Url'));
+        $this->addNumberColumn('position', (string)__('Position'));
+        $this->addYesNoColumn('status', (string)__('Active'));
     }
 
     /**
+     * Returns the columns that are hidden by default: none.
+     *
      * @return string[]
      */
     protected function getHiddenFieldNames(): array
